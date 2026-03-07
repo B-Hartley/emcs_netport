@@ -1,0 +1,30 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "EMCS NetPort Alarm",
+        "description": "Enter your NetPort credentials.",
+        "data": {
+          "username": "Username",
+          "password": "Password",
+          "scan_interval": "Scan interval (seconds)",
+          "extra_pages": "Extra pages to fetch (0-10)"
+        }
+      }
+    },
+    "error": {
+      "auth": "Login failed"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Scan interval (seconds)",
+          "extra_pages": "Extra pages to fetch (0-10)"
+        }
+      }
+    }
+  }
+}

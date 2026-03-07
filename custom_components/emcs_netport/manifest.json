@@ -1,0 +1,11 @@
+{
+  "domain": "emcs_netport",
+  "name": "EMCS NetPort Alarm",
+  "version": "0.2.0",
+  "config_flow": true,
+  "documentation": "https://example.invalid/emcs_netport",
+  "requirements": [],
+  "codeowners": [],
+  "iot_class": "cloud_polling",
+  "loggers": []
+}
