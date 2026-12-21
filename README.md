@@ -8,10 +8,23 @@ Monitor an alarm in Home Assistant using the event history from the [EMCS NetPor
 
 You need a Home Assistant installation that supports custom components, internet access to the NetPort portal, and a web account with readable history. Check that you can sign in and see events before setup. This integration has been tested against Home Assistant 2026.10.4 with simulated portal responses.
 
-1. Download this repository and copy the entire `custom_components/emcs_netport` directory into `custom_components` under your Home Assistant configuration directory. The manifest should be at `config/custom_components/emcs_netport/manifest.json`.
+### Install with HACS
+
+1. [Add EMCS NetPort Alarm to HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=B-Hartley&repository=emcs_netport&category=integration). Alternatively, open **HACS → ⋮ → Custom repositories**, enter `https://github.com/B-Hartley/emcs_netport`, select **Integration**, and choose **Add**.
+2. Search HACS for **EMCS NetPort Alarm**, select **Download**, and choose the latest stable release.
+3. Restart Home Assistant. If you already configured NetPort, check that your existing entities update. Otherwise continue to account setup.
+
+For future updates, open **Settings → System → Updates**, select the EMCS NetPort update, install it, and restart Home Assistant. Back up your configuration first.
+
+### Install manually
+
+1. Download the source archive from the [latest release](https://github.com/B-Hartley/emcs_netport/releases/latest), extract it, and copy the entire `custom_components/emcs_netport` directory into `custom_components` under your Home Assistant configuration directory. The manifest should be at `config/custom_components/emcs_netport/manifest.json`.
 2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration** and search for **EMCS NetPort Alarm**.
-4. Complete both fields and select **Submit**.
+
+### Account setup
+
+1. Go to **Settings → Devices & services → Add integration** and search for **EMCS NetPort Alarm**.
+2. Complete both fields and select **Submit**.
 
    | Required field | What to enter |
    | --- | --- |
