@@ -1,11 +1,13 @@
 {
   "domain": "emcs_netport",
   "name": "EMCS NetPort Alarm",
-  "version": "0.2.0",
+  "codeowners": ["@B-Hartley"],
   "config_flow": true,
-  "documentation": "https://example.invalid/emcs_netport",
-  "requirements": [],
-  "codeowners": [],
+  "documentation": "https://github.com/B-Hartley/emcs_netport#readme",
+  "integration_type": "hub",
   "iot_class": "cloud_polling",
-  "loggers": []
+  "issue_tracker": "https://github.com/B-Hartley/emcs_netport/issues",
+  "quality_scale": "silver",
+  "requirements": [],
+  "version": "0.2.0"
 }

@@ -1,105 +1,141 @@
-from __future__ import annotations
+"""Set up and configure EMCS NetPort accounts."""
+
+from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.core import callback
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
-from .api import EmcsNetportApi
+from .api import EmcsNetportApi, InvalidAuth, NetportError
 from .const import (
-    DOMAIN,
-    CONF_USERNAME,
+    CONF_EXTRA_PAGES,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
-    CONF_EXTRA_PAGES,
-    DEFAULT_SCAN_INTERVAL,
+    CONF_USERNAME,
     DEFAULT_EXTRA_PAGES,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
 )
+
+PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+DEFAULT_OPTIONS = {
+    CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+    CONF_EXTRA_PAGES: DEFAULT_EXTRA_PAGES,
+}
 
 
 class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Validate access to alarm history before saving credentials."""
+
     VERSION = 1
+    MINOR_VERSION = 2
 
-    async def async_step_user(self, user_input=None):
+    async def _validate(self, username: str, password: str) -> str | None:
+        if not username or not password:
+            return "invalid_auth"
+        api = EmcsNetportApi(self.hass, auto_cleanup=False)
+        try:
+            await api.async_fetch_history(username, password)
+        except InvalidAuth:
+            return "invalid_auth"
+        except NetportError:
+            return "cannot_connect"
+        finally:
+            api.detach()
+        return None
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Create one entry per account."""
         errors = {}
-
         if user_input is not None:
             username = user_input[CONF_USERNAME].strip()
             password = user_input[CONF_PASSWORD]
-
-            api = EmcsNetportApi(self.hass)
-            ok = await api.async_test_login(username, password)
-
-            if ok:
+            if error := await self._validate(username, password):
+                errors["base"] = error
+            else:
                 await self.async_set_unique_id(username.lower())
                 self._abort_if_unique_id_configured()
-
                 return self.async_create_entry(
                     title=f"EMCS NetPort ({username})",
-                    data={
-                        CONF_USERNAME: username,
-                        CONF_PASSWORD: password,
-                        CONF_SCAN_INTERVAL: user_input.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
-                        CONF_EXTRA_PAGES: user_input.get(
-                            CONF_EXTRA_PAGES, DEFAULT_EXTRA_PAGES
-                        ),
-                    },
+                    data={CONF_USERNAME: username, CONF_PASSWORD: password},
+                    options=DEFAULT_OPTIONS.copy(),
                 )
 
-            errors["base"] = "auth"
-
-        schema = vol.Schema(
-            {
-                vol.Required(CONF_USERNAME): str,
-                vol.Required(CONF_PASSWORD): str,
-                vol.Optional(
-                    CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
-                ): vol.All(int, vol.Range(min=15, max=3600)),
-                vol.Optional(CONF_EXTRA_PAGES, default=DEFAULT_EXTRA_PAGES): vol.All(
-                    int, vol.Range(min=0, max=10)
-                ),
-            }
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_USERNAME): TextSelector(),
+                    vol.Required(CONF_PASSWORD): PASSWORD,
+                }
+            ),
+            errors=errors,
         )
 
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+    async def async_step_reauth(
+        self, entry_data: dict[str, Any]
+    ) -> config_entries.ConfigFlowResult:
+        """Reauthenticate the same account."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Verify the replacement password before updating the entry."""
+        entry = self._get_reauth_entry()
+        errors = {}
+        if user_input is not None:
+            if error := await self._validate(
+                entry.data[CONF_USERNAME], user_input[CONF_PASSWORD]
+            ):
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
+                )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),
+            errors=errors,
+        )
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry):
-        return EmcsOptionsFlowHandler(config_entry)
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> config_entries.OptionsFlow:
+        """Return a flow that applies changes immediately."""
+        return EmcsOptionsFlow()
 
 
-class EmcsOptionsFlowHandler(config_entries.OptionsFlow):
-    def __init__(self, config_entry):
-        self.config_entry = config_entry
+class EmcsOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Configure the shared history poll."""
 
-    async def async_step_init(self, user_input=None):
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Edit polling frequency and history depth."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
-        schema = vol.Schema(
-            {
-                vol.Optional(
-                    CONF_SCAN_INTERVAL,
-                    default=self.config_entry.options.get(
-                        CONF_SCAN_INTERVAL,
-                        self.config_entry.data.get(
-                            CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
-                    ),
-                ): vol.All(int, vol.Range(min=15, max=3600)),
-                vol.Optional(
-                    CONF_EXTRA_PAGES,
-                    default=self.config_entry.options.get(
-                        CONF_EXTRA_PAGES,
-                        self.config_entry.data.get(
-                            CONF_EXTRA_PAGES, DEFAULT_EXTRA_PAGES
-                        ),
-                    ),
-                ): vol.All(int, vol.Range(min=0, max=10)),
-            }
+        options = {**DEFAULT_OPTIONS, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_SCAN_INTERVAL, default=options[CONF_SCAN_INTERVAL]
+                    ): vol.All(int, vol.Range(min=15, max=3600)),
+                    vol.Required(
+                        CONF_EXTRA_PAGES, default=options[CONF_EXTRA_PAGES]
+                    ): vol.All(int, vol.Range(min=0, max=10)),
+                }
+            ),
         )
-
-        return self.async_show_form(step_id="init", data_schema=schema)

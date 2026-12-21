@@ -3,28 +3,53 @@
     "step": {
       "user": {
         "title": "EMCS NetPort Alarm",
-        "description": "Enter your NetPort credentials.",
-        "data": {
-          "username": "Username",
-          "password": "Password",
-          "scan_interval": "Scan interval (seconds)",
-          "extra_pages": "Extra pages to fetch (0-10)"
+        "description": "Sign in to read your alarm event history.",
+        "data": {"username": "Username", "password": "Password"},
+        "data_description": {
+          "username": "Enter the web user ID you use on the EMCS NetPort portal.",
+          "password": "Use your portal password, not the alarm panel PIN."
         }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "data": {"password": "Password"},
+        "data_description": {"password": "Enter the current NetPort password for this account."}
       }
     },
     "error": {
-      "auth": "Login failed"
+      "invalid_auth": "Check your NetPort username and password and try again.",
+      "cannot_connect": "Unable to read NetPort history. Check the portal is available and has events, then try again."
+    },
+    "abort": {
+      "already_configured": "This NetPort account is already configured.",
+      "reauth_successful": "Sign-in succeeded."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Options",
+        "title": "History polling",
         "data": {
-          "scan_interval": "Scan interval (seconds)",
-          "extra_pages": "Extra pages to fetch (0-10)"
+          "scan_interval": "Polling interval (seconds)",
+          "extra_pages": "Extra history pages"
+        },
+        "data_description": {
+          "scan_interval": "Wait 15 to 3600 seconds between updates. The default is 60 seconds.",
+          "extra_pages": "Read 0 to 10 additional pages per update. Increase this if arming events fall outside the first page."
         }
       }
+    }
+  },
+  "exceptions": {
+    "read_only_panel": {
+      "message": "EMCS NetPort is read-only. Use your alarm panel to disarm the system."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "armed": {"name": "Armed"},
+      "triggered": {"name": "Triggered"},
+      "trouble": {"name": "Trouble"}
     }
   }
 }

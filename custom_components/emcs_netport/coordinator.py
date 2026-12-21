@@ -1,54 +1,27 @@
-"""DataUpdateCoordinator for EMCS NetPort.
-
-This coordinator:
-- logs in + pulls history (via api.py)
-- derives:
-  - armed/disarmed from latest Signal Open/Signal Close (System Unset/Set)
-  - triggered from "strong alarm" events newer than latest restore
-  - trouble from "fault/omit/temp out" events newer than latest restore (and not triggered)
-
-Best-guess rules based on your samples:
-- Armed:
-  - Signal Close + "System Set" -> armed
-  - Signal Open  + "System Unset" -> disarmed
-  - fallback: Close->armed / Open->disarmed
-
-- Triggered candidates (strong):
-  - Signal Fire Alarm
-  - Alarm Fire Alarm
-  - Signal Tamper Alarm
-  - Signal Intruder...
-  - Confirmed Intr...
-
-- Trouble candidates:
-  - Signal Fault / Signal Fire Fault
-  - Signal Zone Omit
-  - Service Level Change/Report / temp out
-
-- Clear candidates:
-  - any title containing "Restore" (Signal Restore, Signal Fire Restore, etc.)
-"""
+"""Poll NetPort once per account and derive alarm states from newest-first history."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import timedelta
 import logging
 import re
-from typing import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from datetime import timedelta
 
+from homeassistant.components.alarm_control_panel.const import AlarmControlPanelState
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import EmcsNetportApi, HistoryEvent
+from .api import EmcsNetportApi, HistoryEvent, InvalidAuth, NetportError
 from .const import (
-    CONF_USERNAME,
+    CONF_EXTRA_PAGES,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
-    CONF_EXTRA_PAGES,
-    DEFAULT_SCAN_INTERVAL,
+    CONF_USERNAME,
     DEFAULT_EXTRA_PAGES,
+    DEFAULT_SCAN_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,7 +29,7 @@ _LOGGER = logging.getLogger(__name__)
 
 @dataclass
 class AlarmDerived:
-    armed: bool
+    armed: bool | None
     triggered: bool
     trouble: bool
     last_event: HistoryEvent | None
@@ -65,13 +38,20 @@ class AlarmDerived:
     last_trouble: HistoryEvent | None
     last_restore: HistoryEvent | None
 
+    @property
+    def alarm_state(self) -> AlarmControlPanelState | None:
+        """Return the same panel state for all entities."""
+        if self.triggered:
+            return AlarmControlPanelState.TRIGGERED
+        if self.armed is None:
+            return None
+        if self.armed:
+            return AlarmControlPanelState.ARMED_AWAY
+        return AlarmControlPanelState.DISARMED
 
-# --- Open/Close detection (from your HTML)
+
 OPEN_RE = re.compile(r"^\s*Signal Open\s*$", re.IGNORECASE)
 CLOSE_RE = re.compile(r"^\s*Signal Close\s*$", re.IGNORECASE)
-SET_RE = re.compile(r"\bSystem Set\b", re.IGNORECASE)
-UNSET_RE = re.compile(r"\bSystem Unset\b", re.IGNORECASE)
-
 # --- Restore detection: catches "Signal Restore", "Signal Fire Restore", etc.
 RESTORE_RE = re.compile(r"\bRestore\b", re.IGNORECASE)
 
@@ -101,7 +81,9 @@ TROUBLE_RE = re.compile(
 )
 
 
-def _first(events: Iterable[HistoryEvent], predicate) -> HistoryEvent | None:
+def _first(
+    events: Iterable[HistoryEvent], predicate: Callable[[HistoryEvent], object]
+) -> HistoryEvent | None:
     """Return first event matching predicate (events are newest->oldest)."""
     for ev in events:
         if predicate(ev):
@@ -109,20 +91,21 @@ def _first(events: Iterable[HistoryEvent], predicate) -> HistoryEvent | None:
     return None
 
 
+type EmcsConfigEntry = ConfigEntry[EmcsCoordinator]
+
+
 class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
     """Coordinator that fetches events and derives alarm states."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry):
+    def __init__(self, hass: HomeAssistant, entry: EmcsConfigEntry) -> None:
         self.entry = entry
         self.api = EmcsNetportApi(hass)
 
-        scan = entry.options.get(
-            CONF_SCAN_INTERVAL,
-            entry.data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-        )
+        scan = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name="EMCS NetPort Alarm",
             update_interval=timedelta(seconds=scan),
         )
@@ -130,16 +113,16 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
     async def _async_update_data(self) -> AlarmDerived:
         username = self.entry.data[CONF_USERNAME]
         password = self.entry.data[CONF_PASSWORD]
-        extra_pages = self.entry.options.get(
-            CONF_EXTRA_PAGES, self.entry.data.get(CONF_EXTRA_PAGES, DEFAULT_EXTRA_PAGES)
-        )
+        extra_pages = self.entry.options.get(CONF_EXTRA_PAGES, DEFAULT_EXTRA_PAGES)
 
         try:
             events = await self.api.async_fetch_history(
                 username, password, extra_pages=extra_pages
             )
-        except Exception as e:
-            raise UpdateFailed(str(e)) from e
+        except InvalidAuth as err:
+            raise ConfigEntryAuthFailed("NetPort rejected the credentials") from err
+        except NetportError as err:
+            raise UpdateFailed("Could not retrieve NetPort history") from err
 
         last_event = events[0] if events else None
 
@@ -148,20 +131,8 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
             events, lambda ev: OPEN_RE.search(ev.title) or CLOSE_RE.search(ev.title)
         )
 
-        armed = False
-        if last_openclose:
-            # Prefer the explicit System Set/Unset in detail
-            if CLOSE_RE.search(last_openclose.title) and SET_RE.search(
-                last_openclose.detail
-            ):
-                armed = True
-            elif OPEN_RE.search(last_openclose.title) and UNSET_RE.search(
-                last_openclose.detail
-            ):
-                armed = False
-            else:
-                # Fallback: close=open? no: close=>armed, open=>disarmed
-                armed = bool(CLOSE_RE.search(last_openclose.title))
+        # A short history may not include the most recent arming event.
+        armed = bool(CLOSE_RE.search(last_openclose.title)) if last_openclose else None
 
         # --- Latest restore (any restore-type)
         last_restore = _first(events, lambda ev: RESTORE_RE.search(ev.title))
@@ -188,45 +159,6 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
         if last_trouble and not triggered:
             trouble = (last_restore is None) or (
                 last_trouble.occurred_at > last_restore.occurred_at
-            )
-
-        # --- Debug logging (safe: no creds)
-        _LOGGER.debug(
-            "Derived state: armed=%s triggered=%s trouble=%s | last=%s",
-            armed,
-            triggered,
-            trouble,
-            f"{last_event.occurred_at.isoformat()} {last_event.title}"
-            if last_event
-            else None,
-        )
-        if last_openclose:
-            _LOGGER.debug(
-                "Last open/close: %s %s | %s",
-                last_openclose.occurred_at.isoformat(),
-                last_openclose.title,
-                last_openclose.detail,
-            )
-        if last_trigger:
-            _LOGGER.debug(
-                "Last trigger: %s %s | %s",
-                last_trigger.occurred_at.isoformat(),
-                last_trigger.title,
-                last_trigger.detail,
-            )
-        if last_restore:
-            _LOGGER.debug(
-                "Last restore: %s %s | %s",
-                last_restore.occurred_at.isoformat(),
-                last_restore.title,
-                last_restore.detail,
-            )
-        if last_trouble:
-            _LOGGER.debug(
-                "Last trouble: %s %s | %s",
-                last_trouble.occurred_at.isoformat(),
-                last_trouble.title,
-                last_trouble.detail,
             )
 
         return AlarmDerived(

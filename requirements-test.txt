@@ -1,0 +1,6 @@
+pytest-homeassistant-custom-component==0.13.375
+# Match Home Assistant's Bluetooth pins for the test plugin's global fixtures.
+habluetooth==7.1.2
+bluetooth-auto-recovery==1.6.4
+pytest-cov==7.1.0
+ruff==0.17.8

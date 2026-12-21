@@ -1,3 +1,5 @@
+"""NetPort alarm panel."""
+
 from __future__ import annotations
 
 from homeassistant.components.alarm_control_panel import (
@@ -5,50 +7,42 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntityFeature,
 )
 from homeassistant.components.alarm_control_panel.const import AlarmControlPanelState
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .coordinator import EmcsCoordinator
+from .coordinator import EmcsConfigEntry
+from .entity import EmcsEntity
+
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant, entry: EmcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: EmcsCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([EmcsAlarmEntity(coordinator, entry)], update_before_add=True)
+    async_add_entities([EmcsAlarmEntity(entry, "alarm")])
 
 
-class EmcsAlarmEntity(AlarmControlPanelEntity):
-    _attr_supported_features = AlarmControlPanelEntityFeature(0)  # read-only
+class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
+    """Read-only panel showing the latest known state."""
 
-    def __init__(self, coordinator: EmcsCoordinator, entry: ConfigEntry):
-        self.coordinator = coordinator
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_alarm"
-        self._attr_name = "Work Alarm"
+    _attr_supported_features = AlarmControlPanelEntityFeature(0)
+    _attr_name = None
 
     @property
-    def available(self) -> bool:
-        return self.coordinator.last_update_success
+    def alarm_state(self) -> AlarmControlPanelState | None:
+        return self.coordinator.data.alarm_state
 
-    @property
-    def state(self) -> str | None:
-        d = self.coordinator.data
-        if d is None:
-            return None
-        if d.triggered:
-            return AlarmControlPanelState.TRIGGERED
-        if d.armed:
-            return AlarmControlPanelState.ARMED_AWAY
-        return AlarmControlPanelState.DISARMED
+    async def async_alarm_disarm(self, code: str | None = None) -> None:
+        """Home Assistant exposes disarm even without alarm feature flags."""
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="read_only_panel"
+        )
 
     @property
     def extra_state_attributes(self):
         d = self.coordinator.data
-        if d is None:
-            return {}
 
         def ev(ev):
             if not ev:
@@ -69,6 +63,3 @@ class EmcsAlarmEntity(AlarmControlPanelEntity):
             "last_trouble": ev(d.last_trouble),
             "last_restore": ev(d.last_restore),
         }
-
-    async def async_update(self) -> None:
-        await self.coordinator.async_request_refresh()
