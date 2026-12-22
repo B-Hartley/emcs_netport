@@ -1,0 +1,150 @@
+[
+  {
+    "title": "Alarm Central Polling Lost",
+    "detail": "T:1 A:1 communications failed"
+  },
+  {
+    "title": "Alarm Central Polling Lost",
+    "detail": "T:1 A:1 communications failed Deleted by Central Polling Restore"
+  },
+  {
+    "title": "Alarm Confirmed Intr Canc by Op/Abt",
+    "detail": "T:1 (ADSL) A:1 Z:8007 Channel 7 Restore Channel 7 Alarm Deleted by Open Confirmed"
+  },
+  {
+    "title": "Alarm Confirmed Intr Canc by Op/Abt",
+    "detail": "T:1 A:1 Intruder + Tamper = 388 Confirmed (Rule 1) Confirmed"
+  },
+  {
+    "title": "Alarm Fault",
+    "detail": "T:1 (ADSL) A:1 Z:8006 Channel 6 Restore Channel 6 Alarm"
+  },
+  {
+    "title": "Alarm Fire Fault",
+    "detail": "T:1 (ADSL) A:1 Z:8002 Channel 2 Restore Channel 2 Alarm"
+  },
+  {
+    "title": "Alarm IP LAN/WAN Comms Fail",
+    "detail": "T:1 (ADSL) A:1 IP Communications trouble"
+  },
+  {
+    "title": "Alarm Intruder Alarm (CbO)",
+    "detail": "T:1 (ADSL) A:1 Z:8003 Channel 3 Restore Channel 3 Alarm"
+  },
+  {
+    "title": "Alarm Intruder Alarm (CbO)",
+    "detail": "T:1 (ADSL) A:1 Z:8003 Channel 3 Restore Channel 3 Alarm Deleted by Open"
+  },
+  {
+    "title": "Alarm Tamper Alarm",
+    "detail": "T:1 (ADSL) A:1 Z:8008 Channel 8 Restore Channel 8 Alarm"
+  },
+  {
+    "title": "Service Level Change (Temp Out)",
+    "detail": "(Eng)"
+  },
+  {
+    "title": "Service Level Change (Temp Out)",
+    "detail": "(Web)"
+  },
+  {
+    "title": "Signal Central Polling Restore",
+    "detail": "T:1 A:1 communications restored"
+  },
+  {
+    "title": "Signal Close",
+    "detail": "T:1 (ADSL) A:1 System Set Ref:9000"
+  },
+  {
+    "title": "Signal Close",
+    "detail": "T:1 (GPRS) A:1 System Set Ref:9000"
+  },
+  {
+    "title": "Signal Confirmed Intr Canc by Op/Abt",
+    "detail": "T:1 (ADSL) A:1 Z:8007 Channel 7 Restore Channel 7 Alarm Confirmed"
+  },
+  {
+    "title": "Signal Fault",
+    "detail": "T:1 (ADSL) A:1 Z:8006 Channel 6 Restore Channel 6 Alarm"
+  },
+  {
+    "title": "Signal Fire Alarm",
+    "detail": "T:1 (ADSL) A:1 Z:8001 Channel 1 Restore Channel 1 Alarm"
+  },
+  {
+    "title": "Signal Fire Fault",
+    "detail": "T:1 (ADSL) A:1 Z:8002 Channel 2 Restore Channel 2 Alarm"
+  },
+  {
+    "title": "Signal Fire Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8001 Channel 1 Alarm Channel 1 Restore"
+  },
+  {
+    "title": "Signal GPRS Fail",
+    "detail": "T:1 (GPRS) A:1 GPRS Communications trouble"
+  },
+  {
+    "title": "Signal GPRS Restore",
+    "detail": "T:1 (GPRS) A:1 GPRS Communications trouble cleared"
+  },
+  {
+    "title": "Signal IP LAN/WAN Comms Restore",
+    "detail": "T:1 (ADSL) A:1 IP Communications trouble cleared"
+  },
+  {
+    "title": "Signal Intruder Alarm (CbO)",
+    "detail": "T:1 (ADSL) A:1 Z:8003 Channel 3 Restore Channel 3 Alarm"
+  },
+  {
+    "title": "Signal Open",
+    "detail": "T:1 (ADSL) A:1 System Unset Ref:9000"
+  },
+  {
+    "title": "Signal Open",
+    "detail": "T:1 (GPRS) A:1 System Unset Ref:9000"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8002 Channel 2 Alarm Channel 2 Restore"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8003 Channel 3 Alarm Channel 3 Restore"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8005 Channel 5 Restore"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8006 Channel 6 Alarm Channel 6 Restore"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8007 Channel 7 Restore"
+  },
+  {
+    "title": "Signal Restore",
+    "detail": "T:1 (ADSL) A:1 Z:8008 Channel 8 Alarm Channel 8 Restore"
+  },
+  {
+    "title": "Signal Restore Overdue (I)",
+    "detail": "T:1"
+  },
+  {
+    "title": "Signal Service Level Report",
+    "detail": "Cat [6] temp out : Jan 1, 12:00 to Jan 1, 12:30 (Web) -"
+  },
+  {
+    "title": "Signal Service Level Report",
+    "detail": "Customer temp out : Jan 1, 12:00 to Jan 1, 12:30 (Eng) -"
+  },
+  {
+    "title": "Signal Tamper Alarm",
+    "detail": "T:1 (ADSL) A:1 Z:8008 Channel 8 Restore Channel 8 Alarm"
+  },
+  {
+    "title": "Signal Zone Omit",
+    "detail": "T:1 (ADSL) A:1 Z:8005 Channel 5 Restore Channel 5 Alarm"
+  }
+]
