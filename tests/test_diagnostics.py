@@ -26,3 +26,7 @@ async def test_diagnostics(hass, entry, history):
     expected["last_update_success"] = False
     assert await async_get_config_entry_diagnostics(hass, entry) == expected
     assert history.await_count == 2
+
+    entry.runtime_data.update_interval = None
+    expected["poll_interval_seconds"] = None
+    assert await async_get_config_entry_diagnostics(hass, entry) == expected

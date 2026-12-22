@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
-    AlarmControlPanelEntityFeature,
 )
-from homeassistant.components.alarm_control_panel.const import AlarmControlPanelState
+from homeassistant.components.alarm_control_panel.const import (
+    AlarmControlPanelEntityFeature,
+    AlarmControlPanelState,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import HistoryEvent
 from .const import DOMAIN
 from .coordinator import EmcsConfigEntry
 from .entity import EmcsEntity
@@ -41,10 +44,10 @@ class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
         )
 
     @property
-    def extra_state_attributes(self):
+    def extra_state_attributes(self) -> dict[str, bool | dict[str, str] | None]:
         d = self.coordinator.data
 
-        def ev(ev):
+        def serialize_event(ev: HistoryEvent | None) -> dict[str, str] | None:
             if not ev:
                 return None
             return {
@@ -57,9 +60,9 @@ class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
             "armed": d.armed,
             "triggered": d.triggered,
             "trouble": d.trouble,
-            "last_event": ev(d.last_event),
-            "last_openclose": ev(d.last_openclose),
-            "last_trigger": ev(d.last_trigger),
-            "last_trouble": ev(d.last_trouble),
-            "last_restore": ev(d.last_restore),
+            "last_event": serialize_event(d.last_event),
+            "last_openclose": serialize_event(d.last_openclose),
+            "last_trigger": serialize_event(d.last_trigger),
+            "last_trouble": serialize_event(d.last_trouble),
+            "last_restore": serialize_event(d.last_restore),
         }

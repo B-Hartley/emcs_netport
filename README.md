@@ -152,7 +152,11 @@ If you [report an issue](https://github.com/B-Hartley/emcs_netport/issues), incl
 
 ## Development
 
-The [Bronze, Silver, and Gold checklist](custom_components/emcs_netport/quality_scale.yaml) tracks the [Home Assistant quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). This is a self-assessment. Home Assistant displays third-party integrations as **custom**. Local brand icons are supported from Home Assistant 2026.3.
+The [Platinum checklist](custom_components/emcs_netport/quality_scale.yaml) tracks the [Home Assistant quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). This is a self-assessment. Home Assistant displays third-party integrations as **custom**. Local brand icons are supported from Home Assistant 2026.3.
+
+The NetPort client uses asynchronous HTTP. Home Assistant supplies a separate session for each account because the portal authenticates with cookies. Each session shares Home Assistant's connection pool. Temporary login sessions detach after validation, and Home Assistant releases the account session on unload.
+
+Strict mypy checks cover every module in `custom_components/emcs_netport`, including the client and configuration flows. The integration includes a `py.typed` marker.
 
 Run these commands from the repository root with Python 3.14 and uv. The tests run locally without NetPort credentials. Check the coverage row for each module. Silver requires more than 95% coverage per module, and the configuration flow requires 100%.
 
@@ -160,6 +164,7 @@ Run these commands from the repository root with Python 3.14 and uv. The tests r
 uv venv --python 3.14
 source .venv/bin/activate
 uv pip install -r requirements-test.txt
+python -m mypy
 python -m pytest -q --cov=custom_components/emcs_netport --cov-branch --cov-report=term-missing
 python -m coverage report --include='*/config_flow.py' --fail-under=100
 ruff check .

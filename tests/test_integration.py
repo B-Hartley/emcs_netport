@@ -196,3 +196,40 @@ async def test_preserve_newer_minor_version(hass, history):
     assert entry.minor_version == 3
     assert entry.options["future_setting"] is True
     history.assert_awaited_once_with("Office", "old", extra_pages=3)
+
+
+async def test_account_session_lifetime(hass, entry, history):
+    """Each entry has a private cookie jar and shares HA's managed connector."""
+    from unittest.mock import patch
+
+    from homeassistant.helpers.aiohttp_client import async_create_clientsession
+
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        minor_version=2,
+        unique_id="home",
+        data={"username": "Home", "password": "test"},
+    )
+    sessions = []
+
+    def create_session(hass):
+        session = async_create_clientsession(hass)
+        sessions.append(session)
+        return session
+
+    with patch(
+        "custom_components.emcs_netport.coordinator.async_create_clientsession",
+        create_session,
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        other.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(other.entry_id)
+        await hass.async_block_till_done()
+    first, second = sessions
+    assert first.cookie_jar is not second.cookie_jar
+    assert first.connector is second.connector
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert first.closed
+    assert not second.closed
+    assert await hass.config_entries.async_unload(other.entry_id)
+    assert second.closed

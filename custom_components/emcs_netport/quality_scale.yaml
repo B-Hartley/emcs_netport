@@ -75,3 +75,8 @@ rules:
   stale-devices:
     status: exempt
     comment: The single service device belongs to the entry and is removed with it.
+
+  # Platinum
+  async-dependency: done  # All portal I/O uses asynchronous aiohttp requests.
+  inject-websession: done  # Home Assistant supplies a dedicated session per login or entry.
+  strict-typing: done  # mypy.ini applies strict checks to every integration module.

@@ -7,8 +7,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import aiohttp
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from yarl import URL
 
 from .const import BASE_URL, DETAILS_PATH, HISTORY_PATH, LOGIN_PATH, MORE_HISTORY_PATH
@@ -48,14 +46,9 @@ class HistoryEvent:
 class EmcsNetportApi:
     """Client with an isolated session for each NetPort account."""
 
-    def __init__(self, hass: HomeAssistant, *, auto_cleanup: bool = True) -> None:
-        self._session = async_create_clientsession(
-            hass, auto_cleanup=auto_cleanup, cookie_jar=aiohttp.CookieJar()
-        )
-
-    def detach(self) -> None:
-        """Release a temporary flow session without closing HA's connector."""
-        self._session.detach()
+    def __init__(self, session: aiohttp.ClientSession) -> None:
+        """Use a caller-owned session dedicated to this account's login cookies."""
+        self._session = session
 
     async def async_fetch_history(
         self, username: str, password: str, extra_pages: int = 0
@@ -218,7 +211,7 @@ def _extract_hidden(html: str, name: str) -> str | None:
     return m.group(1) if m else None
 
 
-def _extract_cursor(html: str) -> dict:
+def _extract_cursor(html: str) -> dict[str, str | None]:
     def by_id(id_: str) -> str | None:
         m = re.search(
             rf'<input[^>]+id="{re.escape(id_)}"[^>]*value="([^"]*)"',

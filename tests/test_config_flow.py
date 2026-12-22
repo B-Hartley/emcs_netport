@@ -168,3 +168,23 @@ async def test_reconfigure(hass, entry, history, failure, error):
     assert entry.data == CREDENTIALS
     history.assert_awaited_with("Office", "test", extra_pages=1)
     assert hass.states.get(panel.entity_id).state == "armed_away"
+
+
+def test_legacy_forms(monkeypatch):
+    """Check older Home Assistant forms when Probatio isn't installed."""
+    import runpy
+    import sys
+
+    import voluptuous
+
+    monkeypatch.setitem(sys.modules, "probatio", None)
+    monkeypatch.delitem(
+        sys.modules, "custom_components.emcs_netport.schemas", raising=False
+    )
+    forms = runpy.run_module("custom_components.emcs_netport.schemas")
+    assert forms["USER_SCHEMA"](CREDENTIALS) == CREDENTIALS
+    assert forms["PASSWORD_SCHEMA"]({"password": "test"}) == {"password": "test"}
+    options = forms["options_schema"](90, 2)
+    assert options({}) == {"scan_interval": 90, "extra_pages": 2}
+    with pytest.raises(voluptuous.Invalid):
+        options({"extra_pages": 11})

@@ -2,14 +2,9 @@
 
 from typing import Any
 
-import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
-from homeassistant.helpers.selector import (
-    TextSelector,
-    TextSelectorConfig,
-    TextSelectorType,
-)
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
 from .api import EmcsNetportApi, InvalidAuth, NetportError
 from .const import (
@@ -21,8 +16,9 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
 )
+from .coordinator import EmcsConfigEntry
+from .schemas import PASSWORD_SCHEMA, USER_SCHEMA, options_schema
 
-PASSWORD = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 DEFAULT_OPTIONS = {
     CONF_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
     CONF_EXTRA_PAGES: DEFAULT_EXTRA_PAGES,
@@ -38,7 +34,8 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def _validate(self, username: str, password: str) -> str | None:
         if not username or not password:
             return "invalid_auth"
-        api = EmcsNetportApi(self.hass, auto_cleanup=False)
+        session = async_create_clientsession(self.hass, auto_cleanup=False)
+        api = EmcsNetportApi(session)
         try:
             await api.async_fetch_history(username, password)
         except InvalidAuth:
@@ -46,7 +43,7 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         except NetportError:
             return "cannot_connect"
         finally:
-            api.detach()
+            session.detach()
         return None
 
     async def async_step_user(
@@ -70,12 +67,7 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_USERNAME): TextSelector(),
-                    vol.Required(CONF_PASSWORD): PASSWORD,
-                }
-            ),
+            data_schema=USER_SCHEMA,
             errors=errors,
         )
 
@@ -103,7 +95,7 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _async_update_password(
         self,
-        entry: config_entries.ConfigEntry,
+        entry: EmcsConfigEntry,
         step_id: str,
         user_input: dict[str, Any] | None,
     ) -> config_entries.ConfigFlowResult:
@@ -120,14 +112,14 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 )
         return self.async_show_form(
             step_id=step_id,
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),
+            data_schema=PASSWORD_SCHEMA,
             errors=errors,
         )
 
     @staticmethod
     @callback
     def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
+        config_entry: EmcsConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Return a flow that applies changes immediately."""
         return EmcsOptionsFlow()
@@ -146,14 +138,7 @@ class EmcsOptionsFlow(config_entries.OptionsFlowWithReload):
         options = {**DEFAULT_OPTIONS, **self.config_entry.options}
         return self.async_show_form(
             step_id="init",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(
-                        CONF_SCAN_INTERVAL, default=options[CONF_SCAN_INTERVAL]
-                    ): vol.All(int, vol.Range(min=15, max=3600)),
-                    vol.Required(
-                        CONF_EXTRA_PAGES, default=options[CONF_EXTRA_PAGES]
-                    ): vol.All(int, vol.Range(min=0, max=10)),
-                }
+            data_schema=options_schema(
+                options[CONF_SCAN_INTERVAL], options[CONF_EXTRA_PAGES]
             ),
         )

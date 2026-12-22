@@ -12,6 +12,7 @@ from homeassistant.components.alarm_control_panel.const import AlarmControlPanel
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import EmcsNetportApi, HistoryEvent, InvalidAuth, NetportError
@@ -101,7 +102,7 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
 
     def __init__(self, hass: HomeAssistant, entry: EmcsConfigEntry) -> None:
         self.entry = entry
-        self.api = EmcsNetportApi(hass)
+        self.api = EmcsNetportApi(async_create_clientsession(hass))
 
         scan = entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
         super().__init__(
