@@ -45,14 +45,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "History polling",
+        "title": "Polling and fire tests",
         "data": {
           "scan_interval": "Polling interval (seconds)",
-          "extra_pages": "Extra history pages"
+          "extra_pages": "Extra history pages",
+          "suppress_test_fire": "Suppress panel fire triggers during fire tests"
         },
         "data_description": {
           "scan_interval": "Wait 15 to 3600 seconds between updates. The default is 60 seconds.",
-          "extra_pages": "Read 0 to 10 additional pages per update. Increase this if arming events fall outside the first page."
+          "extra_pages": "Read 0 to 10 additional pages per update. Increase this if arming events fall outside the first page.",
+          "suppress_test_fire": "During a timed Category 6 test, the panel and Triggered sensor ignore new fire alarms, including genuine fires. Fire Alarm stays visible. Unresolved alarms trigger when the test ends."
         }
       }
     }

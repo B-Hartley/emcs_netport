@@ -1,6 +1,7 @@
 """Replay the public reference examples in NetPort display order."""
 
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -167,9 +168,12 @@ def test_advance_report():
     assert parse_window(event)[1].start.year == 2027
 
 
-async def test_window_entities(hass, entry, history, freezer):
+@pytest.mark.parametrize("suppress", [False, True])
+async def test_window_entities(hass, entry, history, freezer, suppress):
     freezer.move_to(NOW)
-    hass.config_entries.async_update_entry(entry, options={"scan_interval": 3600})
+    hass.config_entries.async_update_entry(
+        entry, options={"scan_interval": 3600, "suppress_test_fire": suppress}
+    )
     history.return_value = records(5, 18, 34, 35, 14, 25)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
@@ -184,7 +188,11 @@ async def test_window_entities(hass, entry, history, freezer):
 
     assert state("system_fault").attributes["channel"] == 6
     assert state("system_fault").attributes["transport"] == "ADSL"
-    assert state("alarm").state == "triggered"
+    assert state("alarm").state == ("armed_away" if suppress else "triggered")
+    assert state("alarm").attributes["fire_alarm_suppressed"] is suppress
+    assert "fire_alarm" in state("alarm").attributes["active_conditions"]
+    assert state("triggered").state == ("off" if suppress else "on")
+    assert state("fire_alarm").state == "on"
     assert state("last_event_time").state == NOW.isoformat()
     assert state("last_fire_test").state == NOW.replace(minute=0).isoformat()
     assert state("fire_test_end").state == NOW.replace(minute=30).isoformat()
@@ -198,6 +206,9 @@ async def test_window_entities(hass, entry, history, freezer):
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert history.await_count == polls
+    assert state("alarm").state == "triggered"
+    assert not state("alarm").attributes["fire_alarm_suppressed"]
+    assert state("triggered").state == "on"
     assert state("fire_test").state == state("monitoring_suspended").state == "off"
     assert state("fire_alarm").state == state("system_fault").state == "on"
 
@@ -220,3 +231,34 @@ def test_overlapping_history():
     assert original.active == {"fire_alarm", "system_fault"}
     gap = derive(records(25), NOW, cleared)
     assert not gap.windows and not gap.active
+
+
+@pytest.mark.parametrize("other", [8, 10, 16])
+def test_other_alarms_during_test(freezer, other):
+    freezer.move_to(NOW)
+    data = derive(records(other, 18, 34), NOW)
+    data.suppress_test_fire = True
+    assert data.fire_alarm_suppressed and data.triggered
+
+
+def test_fire_test_limits(freezer):
+    freezer.move_to(NOW)
+    for report in (11, 35):
+        data = derive(records(18, report), NOW)
+        data.suppress_test_fire = True
+        assert data.triggered
+
+    fire, report = records(18, 34)
+    earlier = replace(fire, occurred_at=NOW - timedelta(minutes=6))
+    data = derive([report, earlier], NOW)
+    repeated = derive([fire, report], NOW, data)
+    repeated.suppress_test_fire = True
+    assert repeated.triggered
+
+    new = derive(records(18, 20, 34, 25), NOW, repeated)
+    new.suppress_test_fire = True
+    assert new.fire_alarm_suppressed and new.alarm_state == "disarmed"
+    restored = derive(records(20, 18), NOW, new)
+    restored.suppress_test_fire = True
+    freezer.tick(timedelta(minutes=25))
+    assert not restored.triggered and not restored.fire_alarm_suppressed

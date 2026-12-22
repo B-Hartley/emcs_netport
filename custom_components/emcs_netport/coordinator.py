@@ -19,6 +19,7 @@ from .const import (
     CONF_EXTRA_PAGES,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
+    CONF_SUPPRESS_TEST_FIRE,
     CONF_USERNAME,
     DEFAULT_EXTRA_PAGES,
     DEFAULT_SCAN_INTERVAL,
@@ -68,6 +69,7 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
             ) from err
 
         data = derive(events, dt_util.utcnow(), self.data)
+        data.suppress_test_fire = self.entry.options.get(CONF_SUPPRESS_TEST_FIRE, False)
         self._schedule_windows(data)
         return data
 

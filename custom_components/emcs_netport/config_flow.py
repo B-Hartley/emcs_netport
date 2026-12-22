@@ -11,6 +11,7 @@ from .const import (
     CONF_EXTRA_PAGES,
     CONF_PASSWORD,
     CONF_SCAN_INTERVAL,
+    CONF_SUPPRESS_TEST_FIRE,
     CONF_USERNAME,
     DEFAULT_EXTRA_PAGES,
     DEFAULT_SCAN_INTERVAL,
@@ -139,6 +140,8 @@ class EmcsOptionsFlow(config_entries.OptionsFlowWithReload):
         return self.async_show_form(
             step_id="init",
             data_schema=options_schema(
-                options[CONF_SCAN_INTERVAL], options[CONF_EXTRA_PAGES]
+                options[CONF_SCAN_INTERVAL],
+                options[CONF_EXTRA_PAGES],
+                options.get(CONF_SUPPRESS_TEST_FIRE, False),
             ),
         )

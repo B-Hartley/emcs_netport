@@ -64,6 +64,7 @@ class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
             "last_service_report": serialize_event(d.latest.get("service_report")),
             "armed": d.armed,
             "triggered": d.triggered,
+            "fire_alarm_suppressed": d.fire_alarm_suppressed,
             "trouble": d.trouble,
             "last_event": serialize_event(d.last_event),
             "last_openclose": serialize_event(d.latest.get("armed")),

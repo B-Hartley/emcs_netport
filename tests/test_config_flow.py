@@ -68,7 +68,7 @@ async def test_options(hass, entry, history):
     result = await flow.async_init(entry.entry_id)
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "init"
-    options = {"scan_interval": 120, "extra_pages": 2}
+    options = {"scan_interval": 120, "extra_pages": 2, "suppress_test_fire": True}
     result = await flow.async_configure(result["flow_id"], options)
     await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -185,6 +185,10 @@ def test_legacy_forms(monkeypatch):
     assert forms["USER_SCHEMA"](CREDENTIALS) == CREDENTIALS
     assert forms["PASSWORD_SCHEMA"]({"password": "test"}) == {"password": "test"}
     options = forms["options_schema"](90, 2)
-    assert options({}) == {"scan_interval": 90, "extra_pages": 2}
+    assert options({}) == {
+        "scan_interval": 90,
+        "extra_pages": 2,
+        "suppress_test_fire": False,
+    }
     with pytest.raises(voluptuous.Invalid):
         options({"extra_pages": 11})

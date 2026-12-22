@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from homeassistant.components.alarm_control_panel.const import AlarmControlPanelState
+from homeassistant.util import dt as dt_util
 
 from .api import LONDON, HistoryEvent
 
@@ -104,9 +105,28 @@ class AlarmDerived:
     latest: dict[str, HistoryEvent] = field(default_factory=dict)
     windows: dict[str, Window] = field(default_factory=dict)
 
+    suppress_test_fire: bool = False
+
+    @property
+    def fire_alarm_suppressed(self) -> bool:
+        """Only filter a fire that began during the current timed test."""
+        window = self.windows.get("fire_test")
+        return (
+            self.suppress_test_fire
+            and "fire_alarm" in self.active
+            and window is not None
+            and window.start
+            <= self.latest["fire_started"].occurred_at
+            <= dt_util.utcnow()
+            < window.end
+        )
+
     @property
     def triggered(self) -> bool:
-        return bool(self.active & ALARMS)
+        alarms = self.active & ALARMS
+        if self.fire_alarm_suppressed:
+            alarms.discard("fire_alarm")
+        return bool(alarms)
 
     @property
     def trouble(self) -> bool:
@@ -192,6 +212,9 @@ def derive(
         if "deleted by " in event.detail.lower():
             active.discard(condition)
             continue
+        # Repeated signals must not move a pre-test fire into the test window.
+        if condition == "fire_alarm" and condition not in active:
+            latest["fire_started"] = event
         active.add(condition)
         latest["last_trigger" if condition in ALARMS else "last_trouble"] = event
     return data

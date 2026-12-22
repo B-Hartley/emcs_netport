@@ -3,6 +3,7 @@ DOMAIN = "emcs_netport"
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_SUPPRESS_TEST_FIRE = "suppress_test_fire"
 CONF_EXTRA_PAGES = "extra_pages"
 
 DEFAULT_SCAN_INTERVAL = 60  # seconds
