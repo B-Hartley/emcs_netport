@@ -10,6 +10,6 @@ Each JSON object contains the portal's `title` and `detail` as read by the integ
 - Open and close messages occur over both ADSL and GPRS. A transport label alone does not indicate a communication failure.
 - The six `Signal Restore` examples differ by channel. Some include both alarm and restore text. `Signal Restore Overdue (I)` is a separate title.
 - A single detail can contain both `Restore` and `Alarm`. Keep their order and the channel number when testing parsers.
-- The service reports distinguish category-level web changes from customer-level engineer changes. The exports do not explicitly label a fire test or identify a generic fault as a power failure. Confirm those meanings before using them in automations.
+- The service reports distinguish category-level web changes from customer-level engineer changes. The exports do not explicitly label a fire test or identify a generic fault as a power failure. For this installation, Category 6 is interpreted as a fire test window and Channel 6 as a system fault.
 
 These examples describe observed messages. Inclusion does not imply that the integration recognizes a message or exposes a dedicated sensor for it.

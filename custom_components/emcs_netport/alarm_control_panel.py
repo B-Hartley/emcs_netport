@@ -44,7 +44,9 @@ class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
         )
 
     @property
-    def extra_state_attributes(self) -> dict[str, bool | dict[str, str] | None]:
+    def extra_state_attributes(
+        self,
+    ) -> dict[str, list[str] | bool | dict[str, str] | None]:
         d = self.coordinator.data
 
         def serialize_event(ev: HistoryEvent | None) -> dict[str, str] | None:
@@ -57,12 +59,15 @@ class EmcsAlarmEntity(EmcsEntity, AlarmControlPanelEntity):
             }
 
         return {
+            "active_conditions": sorted(d.active),
+            "last_service_change": serialize_event(d.latest.get("service_change")),
+            "last_service_report": serialize_event(d.latest.get("service_report")),
             "armed": d.armed,
             "triggered": d.triggered,
             "trouble": d.trouble,
             "last_event": serialize_event(d.last_event),
-            "last_openclose": serialize_event(d.last_openclose),
-            "last_trigger": serialize_event(d.last_trigger),
-            "last_trouble": serialize_event(d.last_trouble),
-            "last_restore": serialize_event(d.last_restore),
+            "last_openclose": serialize_event(d.latest.get("armed")),
+            "last_trigger": serialize_event(d.latest.get("last_trigger")),
+            "last_trouble": serialize_event(d.latest.get("last_trouble")),
+            "last_restore": serialize_event(d.latest.get("last_restore")),
         }

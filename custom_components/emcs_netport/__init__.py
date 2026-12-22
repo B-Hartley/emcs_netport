@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from .const import CONF_EXTRA_PAGES, CONF_SCAN_INTERVAL
 from .coordinator import EmcsConfigEntry, EmcsCoordinator
 
-PLATFORMS = (Platform.ALARM_CONTROL_PANEL, Platform.BINARY_SENSOR)
+PLATFORMS = (Platform.ALARM_CONTROL_PANEL, Platform.BINARY_SENSOR, Platform.SENSOR)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: EmcsConfigEntry) -> bool:

@@ -13,6 +13,21 @@
         "state": {
           "on": "mdi:alarm-light"
         }
+      },
+      "fire_alarm": {
+        "default": "mdi:fire"
+      },
+      "intruder_alarm": {
+        "default": "mdi:shield-alert-outline"
+      },
+      "confirmed_intruder": {
+        "default": "mdi:shield-alert"
+      },
+      "fire_test": {
+        "default": "mdi:fire-alert"
+      },
+      "monitoring_suspended": {
+        "default": "mdi:pause-circle-outline"
       }
     }
   }

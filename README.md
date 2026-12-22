@@ -1,6 +1,6 @@
 # EMCS NetPort Alarm
 
-Monitor an alarm in Home Assistant using the event history from the [EMCS NetPort portal](https://www.emcs-netport.com). Each account provides one read-only alarm panel and three binary sensors. You cannot arm, disarm, or silence the alarm from Home Assistant.
+Monitor an alarm in Home Assistant using the event history from the [EMCS NetPort portal](https://www.emcs-netport.com). Each account provides one read-only alarm panel, 16 binary sensors and eight timestamp sensors. You cannot arm, disarm, or silence the alarm from Home Assistant.
 
 **Use this for supplementary monitoring only.** Updates depend on the portal, the polling interval, and the available history. Events may be delayed or missed. Keep using your alarm panel and monitoring service for safety decisions.
 
@@ -49,24 +49,42 @@ After changing your password on NetPort, open **Settings → Devices & services 
 | --- | --- |
 | Alarm panel | Shows triggered first. Otherwise, the latest Signal Close means armed away and Signal Open means disarmed. |
 | Armed | Tracks the latest open or close event independently of an active alarm. |
-| Triggered | A recognized alarm such as fire, tamper, or intruder is newer than the most recent restore, or no restore was found. |
-| Trouble | A recognized fault, zone omission, or service event is active under the same restore rule and the alarm is not triggered. |
+| Triggered | Any active fire, intruder, confirmed intruder or tamper alarm. |
+| Trouble | Any active fault, zone omission or overdue restore, including during alarms. |
+| Fire alarm / Fire fault | Channels 1 and 2 respectively. A fire restore clears only the fire alarm. |
+| Intruder alarm / Confirmed intruder / Tamper alarm | Channels 3, 7 and 8 respectively. |
+| Zone omitted | Channel 5. |
+| System fault | Channel 6. The portal does not identify the cause as a power failure. |
+| ADSL fault / Mobile fault / Central polling fault | Independent IP LAN/WAN, GPRS and central polling failures with matching restores. |
+| Restore overdue | The portal reported an overdue restore. It does not identify the channel, so the warning clears after a channel restore leaves no outstanding channel conditions. |
+| Fire test | A Category 6 temporary service window. Fire signals remain visible and can still trigger the panel. |
+| Monitoring suspended | A customer-wide temporary service window, independent of a fire test. |
 
-The **Trouble** sensor appears under **Diagnostic** and uses Home Assistant's problem device class. Its underlying states are `on` for a problem and `off` for clear.
+The panel lists active alarms and faults in `active_conditions`. It also retains the latest service change and report. The individual condition sensors show the latest matching title, detail, time and, where available, channel and transport. Trouble and the individual problem sensors appear under **Diagnostic**.
+
+Timestamp sensors show the last event, alarm, fault, arming, disarming, reported fire test start and test end. **Last successful update** is disabled by default because it records every poll. A short alarm that clears between polls can still appear in Last alarm.
+
+### Service windows and restorations
+
+The [reference messages](reference/messages.json) illustrate the supported portal format. A service change marker alone gives no duration. The integration reads the start, end and source from the service report. It uses Europe/London time, including the start and excluding the end. Timers update the window sensors between polls. The weekday has no effect.
+
+Portal order decides which event is newer within the same minute. A generic restore needs a recognized channel. Deleted alarm records clear their corresponding indication. An Intruder + Tamper rule confirmation without a channel clears when an intruder or tamper restore leaves neither active. A separate Channel 7 confirmation has its own restore.
 
 ## Known limitations
 
-The panel and Armed sensor can show **Unknown** when no open or close event is in the fetched history. A restore can clear indications for unrelated events. The portal reports times to the minute, so an alarm and restore in the same minute can appear cleared. Event times use Europe/London. Panel attributes include event details that may be sensitive and can be stored in Home Assistant history.
+The channel assignments and Category 6 interpretation come from the supplied site history. Check these against your own monitoring agreement. Never silence fire notifications based on a test window alone.
+
+Home Assistant derives state from the history it can read. It remembers conditions across overlapping polls while the entry stays loaded. After a restart, reload or gap, only the fetched pages are available. An inactive sensor means no active indication was found in that history. Armed and the panel can show **Unknown** without an open or close event. Increase history depth for busy accounts. Panel and sensor attributes can include sensitive event details stored by the recorder.
 
 ## How updates work
 
-Home Assistant signs in and polls the portal every 60 seconds by default. It reads the newest history page first and can request older pages. All four entities use the same result. A refresh times out after 30 seconds. Changes appear after the portal records an event and a poll succeeds. A short alarm that clears between polls may never appear as active.
+Home Assistant signs in and polls the portal every 60 seconds by default. It reads the newest history page first and can request older pages. All entities use the same result. A refresh times out after 30 seconds. Changes appear after the portal records an event and a poll succeeds. A short alarm that clears between polls may never appear as active.
 
 ### Adjust polling
 
 Open **Settings → Devices & services → EMCS NetPort Alarm** and select **Configure** for the account. Saving changes reloads the entry. Existing installations keep their polling settings and entity unique IDs on upgrade.
 
-- **Polling interval** defaults to 60 seconds and accepts 15 to 3600 seconds. All four entities share one update. Shorter intervals increase portal traffic.
+- **Polling interval** defaults to 60 seconds and accepts 15 to 3600 seconds. All entities share one update. Shorter intervals increase portal traffic.
 - **Extra history pages** defaults to 0 and accepts 0 to 10. Increase it if frequent events push the most recent open or close off the first page. Each additional page requires another request.
 
 ## Automation examples
@@ -118,7 +136,7 @@ NetPort rejected the saved credentials or returned a sign-in page. Open the repa
 </details>
 
 <details>
-<summary>All four entities are unavailable</summary>
+<summary>All entities are unavailable</summary>
 
 Home Assistant could not retrieve usable history. Check that the portal opens, that you can sign in and see events, and that Home Assistant has internet access. Home Assistant retries temporary failures automatically and records outages and recoveries in the log. If the portal works but polling keeps failing, its page layout may have changed.
 

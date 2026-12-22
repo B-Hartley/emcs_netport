@@ -64,9 +64,7 @@ rules:
     comment: Each account has a single service device with no child devices.
   entity-category: done
   entity-device-class: done
-  entity-disabled-by-default:
-    status: exempt
-    comment: All four entities represent core alarm states. There are no high-frequency telemetry entities.
+  entity-disabled-by-default: done  # Last successful update changes on every poll.
   entity-translations: done
   exception-translations: done
   icon-translations: done

@@ -53,13 +53,13 @@ async def test_shared_updates(hass, entry, history):
     history.assert_awaited_once()
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 4
+    assert len(entities) == 25
     assert len({e.device_id for e in entities}) == 1
     assert all(e.device_id and e.has_entity_name for e in entities)
     ids = {
         e.unique_id.removeprefix(f"{entry.entry_id}_"): e.entity_id for e in entities
     }
-    assert set(ids) == {"alarm", "armed", "triggered", "trouble"}
+    assert {"alarm", "armed", "triggered", "trouble"} <= set(ids)
     device = dr.async_get(hass).async_get(entities[0].device_id)
     assert device.entry_type == dr.DeviceEntryType.SERVICE
     assert device.configuration_url == "https://www.emcs-netport.com"
@@ -78,11 +78,11 @@ async def test_shared_updates(hass, entry, history):
     for titles, expected in [
         (
             ["Signal Intruder", "Signal Fault", "Signal Open"],
-            ["triggered", "off", "on", "off"],
+            ["triggered", "off", "on", "on"],
         ),
         (["Signal Fault"], ["unknown", "unknown", "off", "on"]),
         (
-            ["Signal Restore", "Signal Fire Alarm", "Signal Open"],
+            ["Signal Fire Restore", "Signal Fire Alarm", "Signal Open"],
             ["disarmed", "off", "off", "off"],
         ),
     ]:

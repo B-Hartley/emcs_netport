@@ -78,6 +78,71 @@
       },
       "trouble": {
         "name": "Trouble"
+      },
+      "fire_alarm": {
+        "name": "Fire alarm"
+      },
+      "fire_fault": {
+        "name": "Fire fault"
+      },
+      "intruder_alarm": {
+        "name": "Intruder alarm"
+      },
+      "zone_omitted": {
+        "name": "Zone omitted"
+      },
+      "system_fault": {
+        "name": "System fault"
+      },
+      "confirmed_intruder": {
+        "name": "Confirmed intruder"
+      },
+      "tamper_alarm": {
+        "name": "Tamper alarm"
+      },
+      "adsl_fault": {
+        "name": "ADSL fault"
+      },
+      "mobile_fault": {
+        "name": "Mobile fault"
+      },
+      "central_polling_fault": {
+        "name": "Central polling fault"
+      },
+      "restore_overdue": {
+        "name": "Restore overdue"
+      },
+      "fire_test": {
+        "name": "Fire test"
+      },
+      "monitoring_suspended": {
+        "name": "Monitoring suspended"
+      }
+    },
+    "sensor": {
+      "last_event_time": {
+        "name": "Last event"
+      },
+      "last_trigger": {
+        "name": "Last alarm"
+      },
+      "last_trouble": {
+        "name": "Last fault"
+      },
+      "last_armed": {
+        "name": "Last armed"
+      },
+      "last_disarmed": {
+        "name": "Last disarmed"
+      },
+      "last_fire_test": {
+        "name": "Last fire test"
+      },
+      "fire_test_end": {
+        "name": "Fire test end"
+      },
+      "last_successful_update": {
+        "name": "Last successful update"
       }
     }
   }
