@@ -33,6 +33,16 @@ For future updates, open **Settings → System → Updates**, select the EMCS Ne
 
 Home Assistant checks that it can read events before saving the account. Add each account once. User IDs are compared without surrounding spaces or differences in case.
 
+## Supported systems and uses
+
+The integration reads the English-language event history of an EMCS NetPort web account. Each account appears as one service in Home Assistant. It does not connect to individual panel models, discover equipment on your network, or expose separate zones or sites. Accounts requiring interactive sign-in beyond a username and password are unsupported.
+
+Use the panel on a dashboard to check whether a site was set after closing. Use the Triggered sensor to flag an alarm or the Trouble sensor to create a maintenance reminder. For multiple accounts, rename each service in Home Assistant so you can tell sites apart.
+
+### Change the saved password
+
+After changing your password on NetPort, open **Settings → Devices & services → EMCS NetPort Alarm**, then select **⋮ → Reconfigure** for the account. Enter the new portal password. Home Assistant verifies it before replacing the old password. To monitor another username, add another entry.
+
 ## What the entities show
 
 | Entity | Meaning |
@@ -42,23 +52,95 @@ Home Assistant checks that it can read events before saving the account. Add eac
 | Triggered | A recognized alarm such as fire, tamper, or intruder is newer than the most recent restore, or no restore was found. |
 | Trouble | A recognized fault, zone omission, or service event is active under the same restore rule and the alarm is not triggered. |
 
+The **Trouble** sensor appears under **Diagnostic** and uses Home Assistant's problem device class. Its underlying states are `on` for a problem and `off` for clear.
+
+## Known limitations
+
 The panel and Armed sensor can show **Unknown** when no open or close event is in the fetched history. A restore can clear indications for unrelated events. The portal reports times to the minute, so an alarm and restore in the same minute can appear cleared. Event times use Europe/London. Panel attributes include event details that may be sensitive and can be stored in Home Assistant history.
 
-## Adjust polling
+## How updates work
+
+Home Assistant signs in and polls the portal every 60 seconds by default. It reads the newest history page first and can request older pages. All four entities use the same result. A refresh times out after 30 seconds. Changes appear after the portal records an event and a poll succeeds. A short alarm that clears between polls may never appear as active.
+
+### Adjust polling
 
 Open **Settings → Devices & services → EMCS NetPort Alarm** and select **Configure** for the account. Saving changes reloads the entry. Existing installations keep their polling settings and entity unique IDs on upgrade.
 
 - **Polling interval** defaults to 60 seconds and accepts 15 to 3600 seconds. All four entities share one update. Shorter intervals increase portal traffic.
 - **Extra history pages** defaults to 0 and accepts 0 to 10. Increase it if frequent events push the most recent open or close off the first page. Each additional page requires another request.
 
+## Automation examples
+
+Paste each example into the YAML editor for a separate automation. Replace the example entity IDs with those shown under **Settings → Devices & services → Entities**. Existing installations may retain older IDs.
+
+### Notify when an alarm is triggered
+
+This creates a notification in Home Assistant when the Triggered sensor turns on. It also catches an active alarm when the connection recovers.
+
+```yaml
+alias: NetPort alarm notification
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.emcs_netport_alarm_triggered
+    to: "on"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: NetPort alarm
+      message: Check the alarm panel and follow your monitoring procedure.
+```
+
+### Flag a persistent fault
+
+Wait five minutes before reporting a problem to avoid reminders for brief faults.
+
+```yaml
+alias: NetPort maintenance reminder
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.emcs_netport_alarm_trouble
+    to: "on"
+    for: "00:05:00"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: NetPort trouble
+      message: Review recent faults and service events in the NetPort portal.
+```
+
 ## Troubleshooting
 
-| Symptom | What to do |
-| --- | --- |
-| Home Assistant asks you to sign in again | Open the reauthentication prompt under **Settings → Devices & services**. Enter the current portal password for the same account. Home Assistant checks the password before saving it and keeps your entities and polling settings. |
-| All four entities are unavailable | Check that you can sign in to NetPort and see events. Home Assistant retries temporary failures automatically. The coordinator logs the outage once and logs recovery when polling succeeds again. If the portal works but polling keeps failing, the page layout may have changed. |
-| The panel or Armed sensor shows Unknown | Check for a Signal Open or Signal Close in recent history. Increase **Extra history pages** if the latest one is on an older page. |
-| A disarm action fails | Home Assistant offers this action for all alarm panels. This integration rejects it locally. Use your physical alarm panel to disarm. |
+<details>
+<summary>Home Assistant asks you to sign in again</summary>
+
+NetPort rejected the saved credentials or returned a sign-in page. Open the repair under **Settings → System → Repairs** and follow the sign-in prompt for the same account. A successful sign-in clears the issue and preserves your entities and options.
+
+</details>
+
+<details>
+<summary>All four entities are unavailable</summary>
+
+Home Assistant could not retrieve usable history. Check that the portal opens, that you can sign in and see events, and that Home Assistant has internet access. Home Assistant retries temporary failures automatically and records outages and recoveries in the log. If the portal works but polling keeps failing, its page layout may have changed.
+
+</details>
+
+<details>
+<summary>The panel or Armed sensor shows Unknown</summary>
+
+The retrieved pages lack a Signal Open or Signal Close event. Check the portal history and increase **Extra history pages** if the most recent one is on an older page.
+
+</details>
+
+<details>
+<summary>A disarm action fails</summary>
+
+Home Assistant offers this action for all alarm panels. This integration rejects it locally because the portal connection is read-only. Use your physical alarm panel to disarm.
+
+</details>
+
+### Download diagnostics
+
+Open **Settings → Devices & services → EMCS NetPort Alarm** and select **⋮ → Download diagnostics** on the account. The integration reports the polling interval, extra page setting, latest update success, and event count from the last successful refresh. It excludes account identifiers, credentials, alarm states, event details, and timestamps. Review the complete Home Assistant download before sharing it.
 
 If you [report an issue](https://github.com/B-Hartley/emcs_netport/issues), include the Home Assistant version and the error message. Remove credentials, cookies, account identifiers, and alarm history before sharing logs.
 
@@ -70,7 +152,7 @@ If you [report an issue](https://github.com/B-Hartley/emcs_netport/issues), incl
 
 ## Development
 
-The [Bronze and Silver checklist](custom_components/emcs_netport/quality_scale.yaml) tracks the [Home Assistant quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). This is a self-assessment. Home Assistant displays third-party integrations as **custom**. Local brand icons are supported from Home Assistant 2026.3.
+The [Bronze, Silver, and Gold checklist](custom_components/emcs_netport/quality_scale.yaml) tracks the [Home Assistant quality rules](https://developers.home-assistant.io/docs/core/integration-quality-scale/rules/). This is a self-assessment. Home Assistant displays third-party integrations as **custom**. Local brand icons are supported from Home Assistant 2026.3.
 
 Run these commands from the repository root with Python 3.14 and uv. The tests run locally without NetPort credentials. Check the coverage row for each module. Silver requires more than 95% coverage per module, and the configuration flow requires 100%.
 

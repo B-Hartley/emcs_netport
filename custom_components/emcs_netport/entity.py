@@ -1,9 +1,9 @@
 """Shared NetPort entity behavior."""
 
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import BASE_URL, DOMAIN
 from .coordinator import EmcsConfigEntry, EmcsCoordinator
 
 
@@ -20,4 +20,6 @@ class EmcsEntity(CoordinatorEntity[EmcsCoordinator]):
             identifiers={(DOMAIN, entry.entry_id)},
             name="EMCS NetPort Alarm",
             manufacturer="EMCS",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url=BASE_URL,
         )

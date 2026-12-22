@@ -1,0 +1,19 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "armed": {
+        "default": "mdi:shield-outline",
+        "state": {
+          "on": "mdi:shield-lock",
+          "off": "mdi:shield-off-outline"
+        }
+      },
+      "triggered": {
+        "default": "mdi:alarm-light-outline",
+        "state": {
+          "on": "mdi:alarm-light"
+        }
+      }
+    }
+  }
+}

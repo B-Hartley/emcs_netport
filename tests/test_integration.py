@@ -6,6 +6,7 @@ from datetime import timedelta
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -59,6 +60,12 @@ async def test_shared_updates(hass, entry, history):
         e.unique_id.removeprefix(f"{entry.entry_id}_"): e.entity_id for e in entities
     }
     assert set(ids) == {"alarm", "armed", "triggered", "trouble"}
+    device = dr.async_get(hass).async_get(entities[0].device_id)
+    assert device.entry_type == dr.DeviceEntryType.SERVICE
+    assert device.configuration_url == "https://www.emcs-netport.com"
+    trouble = registry.async_get(ids["trouble"])
+    assert trouble.entity_category == "diagnostic"
+    assert trouble.original_device_class == "problem"
 
     def states():
         return [

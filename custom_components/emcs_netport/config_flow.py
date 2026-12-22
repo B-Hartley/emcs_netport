@@ -89,7 +89,25 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
         """Verify the replacement password before updating the entry."""
-        entry = self._get_reauth_entry()
+        return await self._async_update_password(
+            self._get_reauth_entry(), "reauth_confirm", user_input
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        """Allow proactive credential rotation for the existing account."""
+        return await self._async_update_password(
+            self._get_reconfigure_entry(), "reconfigure", user_input
+        )
+
+    async def _async_update_password(
+        self,
+        entry: config_entries.ConfigEntry,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+    ) -> config_entries.ConfigFlowResult:
+        """Validate against the stored account so entity ownership cannot change."""
         errors = {}
         if user_input is not None:
             if error := await self._validate(
@@ -101,7 +119,7 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     entry, data_updates={CONF_PASSWORD: user_input[CONF_PASSWORD]}
                 )
         return self.async_show_form(
-            step_id="reauth_confirm",
+            step_id=step_id,
             data_schema=vol.Schema({vol.Required(CONF_PASSWORD): PASSWORD}),
             errors=errors,
         )

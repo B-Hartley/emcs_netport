@@ -4,7 +4,10 @@
       "user": {
         "title": "EMCS NetPort Alarm",
         "description": "Sign in to read your alarm event history.",
-        "data": {"username": "Username", "password": "Password"},
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
         "data_description": {
           "username": "Enter the web user ID you use on the EMCS NetPort portal.",
           "password": "Use your portal password, not the alarm panel PIN."
@@ -12,8 +15,21 @@
       },
       "reauth_confirm": {
         "title": "Sign in again",
-        "data": {"password": "Password"},
-        "data_description": {"password": "Enter the current NetPort password for this account."}
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Enter the current NetPort password for this account."
+        }
+      },
+      "reconfigure": {
+        "title": "Change NetPort password",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Enter the current portal password for this account. To monitor another account, add a separate integration entry."
+        }
       }
     },
     "error": {
@@ -22,7 +38,8 @@
     },
     "abort": {
       "already_configured": "This NetPort account is already configured.",
-      "reauth_successful": "Sign-in succeeded."
+      "reauth_successful": "Sign-in succeeded.",
+      "reconfigure_successful": "NetPort password verified and settings saved."
     }
   },
   "options": {
@@ -43,13 +60,25 @@
   "exceptions": {
     "read_only_panel": {
       "message": "EMCS NetPort is read-only. Use your alarm panel to disarm the system."
+    },
+    "invalid_auth": {
+      "message": "NetPort rejected the credentials. Sign in again."
+    },
+    "history_unavailable": {
+      "message": "Could not retrieve NetPort history. Check portal access and confirm that your account has events."
     }
   },
   "entity": {
     "binary_sensor": {
-      "armed": {"name": "Armed"},
-      "triggered": {"name": "Triggered"},
-      "trouble": {"name": "Trouble"}
+      "armed": {
+        "name": "Armed"
+      },
+      "triggered": {
+        "name": "Triggered"
+      },
+      "trouble": {
+        "name": "Trouble"
+      }
     }
   }
 }

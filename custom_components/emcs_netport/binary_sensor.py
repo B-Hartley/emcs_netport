@@ -1,6 +1,10 @@
 """Read-only NetPort binary sensors."""
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -24,6 +28,9 @@ class EmcsBinarySensor(EmcsEntity, BinarySensorEntity):
     def __init__(self, entry: EmcsConfigEntry, key: str) -> None:
         super().__init__(entry, key)
         self._attr_translation_key = self._key = key
+        if key == "trouble":
+            self._attr_device_class = BinarySensorDeviceClass.PROBLEM
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property
     def is_on(self) -> bool | None:

@@ -3,8 +3,13 @@
 from datetime import timedelta
 
 import pytest
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    SOURCE_USER,
+    ConfigEntryState,
+)
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.emcs_netport.api import InvalidAuth, NetportError
 from custom_components.emcs_netport.const import DOMAIN
@@ -104,6 +109,9 @@ async def test_reauth_during_poll(hass, entry, history):
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(panel.entity_id).state == "unavailable"
+    registry = ir.async_get(hass)
+    issue_id = f"config_entry_reauth_{DOMAIN}_{entry.entry_id}"
+    assert registry.async_get_issue("homeassistant", issue_id) is not None
     flow = hass.config_entries.flow
     [progress] = flow.async_progress_by_handler(DOMAIN)
     assert progress["step_id"] == "reauth_confirm"
@@ -122,4 +130,41 @@ async def test_reauth_during_poll(hass, entry, history):
     assert entry.data == CREDENTIALS
     assert entry.options == options
     history.assert_awaited_with("Office", "test", extra_pages=2)
+    assert hass.states.get(panel.entity_id).state == "armed_away"
+    assert registry.async_get_issue("homeassistant", issue_id) is None
+
+
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [(InvalidAuth, "invalid_auth"), (NetportError, "cannot_connect")],
+)
+async def test_reconfigure(hass, entry, history, failure, error):
+    """Rotate a password in place and recover from a failed validation."""
+    options = {"scan_interval": 120, "extra_pages": 1}
+    hass.config_entries.async_update_entry(entry, options=options)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    [panel] = hass.states.async_all("alarm_control_panel")
+    flow = hass.config_entries.flow
+    result = await flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    assert result["step_id"] == "reconfigure"
+    assert set(result["data_schema"].schema) == {"password"}
+    history.side_effect = failure
+    result = await flow.async_configure(result["flow_id"], {"password": "bad"})
+    assert result["errors"] == {"base": error}
+    assert entry.data["password"] == "old"
+    assert hass.states.get(panel.entity_id).state == "armed_away"
+
+    history.side_effect = None
+    result = await flow.async_configure(result["flow_id"], {"password": "test"})
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert hass.config_entries.async_entries(DOMAIN) == [entry]
+    assert entry.unique_id == "office"
+    assert entry.options == options
+    assert entry.data == CREDENTIALS
+    history.assert_awaited_with("Office", "test", extra_pages=1)
     assert hass.states.get(panel.entity_id).state == "armed_away"

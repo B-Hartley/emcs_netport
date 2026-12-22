@@ -22,6 +22,7 @@ from .const import (
     CONF_USERNAME,
     DEFAULT_EXTRA_PAGES,
     DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -29,6 +30,7 @@ _LOGGER = logging.getLogger(__name__)
 
 @dataclass
 class AlarmDerived:
+    event_count: int
     armed: bool | None
     triggered: bool
     trouble: bool
@@ -120,9 +122,13 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
                 username, password, extra_pages=extra_pages
             )
         except InvalidAuth as err:
-            raise ConfigEntryAuthFailed("NetPort rejected the credentials") from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="invalid_auth"
+            ) from err
         except NetportError as err:
-            raise UpdateFailed("Could not retrieve NetPort history") from err
+            raise UpdateFailed(
+                translation_domain=DOMAIN, translation_key="history_unavailable"
+            ) from err
 
         last_event = events[0] if events else None
 
@@ -162,6 +168,7 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
             )
 
         return AlarmDerived(
+            event_count=len(events),
             armed=armed,
             triggered=triggered,
             trouble=trouble,
