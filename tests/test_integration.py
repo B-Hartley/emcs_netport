@@ -33,7 +33,7 @@ async def test_migration(hass, history):
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert entry.minor_version == 2
+    assert entry.minor_version == 3
     assert entry.data == {"username": "Office", "password": "old"}
     assert entry.options == {"scan_interval": 180, "extra_pages": 1}
     history.assert_awaited_once_with("Office", "old", extra_pages=1)
@@ -53,7 +53,7 @@ async def test_shared_updates(hass, entry, history):
     history.assert_awaited_once()
     registry = er.async_get(hass)
     entities = er.async_entries_for_config_entry(registry, entry.entry_id)
-    assert len(entities) == 25
+    assert len(entities) == 27
     assert len({e.device_id for e in entities}) == 1
     assert all(e.device_id and e.has_entity_name for e in entities)
     ids = {
@@ -74,6 +74,8 @@ async def test_shared_updates(hass, entry, history):
         ]
 
     assert states() == ["armed_away", "on", "off", "off"]
+    assert hass.states.get(ids["adsl_fault"]).state == "unknown"
+    assert hass.states.get(ids["update_failed"]).state == "off"
     coordinator = entry.runtime_data
     for titles, expected in [
         (
@@ -101,9 +103,14 @@ async def test_shared_updates(hass, entry, history):
     history.side_effect = NetportError
     await coordinator.async_refresh()
     assert states() == ["unavailable"] * 4
+    assert hass.states.get(ids["update_failed"]).state == "on"
+    assert hass.states.get(ids["consecutive_failures"]).state == "1"
+    assert hass.states.get(ids["last_successful_update"]).state != "unavailable"
     history.side_effect = None
     await coordinator.async_refresh()
     assert states() == ["disarmed", "off", "off", "off"]
+    assert hass.states.get(ids["consecutive_failures"]).state == "0"
+    assert hass.states.get(ids["update_failed"]).state == "off"
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert entry.state is ConfigEntryState.NOT_LOADED
 
@@ -151,8 +158,12 @@ async def test_outage_logged_once(hass, entry, history, caplog):
     caplog.set_level(logging.INFO, logger="custom_components.emcs_netport.coordinator")
     caplog.clear()
     history.side_effect = NetportError
-    for _ in range(3):
+    counter = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_consecutive_failures"
+    )
+    for attempt in range(1, 4):
         await entry.runtime_data.async_refresh()
+        assert hass.states.get(counter).state == str(attempt)
     history.side_effect = None
     for _ in range(2):
         await entry.runtime_data.async_refresh()
@@ -170,7 +181,7 @@ async def test_migration_preserves_defaults(hass, history):
     await hass.async_block_till_done()
     assert entry.options == {}
     assert entry.runtime_data.update_interval == timedelta(seconds=60)
-    history.assert_awaited_once_with("Office", "old", extra_pages=0)
+    history.assert_awaited_once_with("Office", "old", extra_pages=1)
 
 
 async def test_unknown_major_version(hass):
@@ -233,3 +244,44 @@ async def test_account_session_lifetime(hass, entry, history):
     assert not second.closed
     assert await hass.config_entries.async_unload(other.entry_id)
     assert second.closed
+
+
+async def test_registry_migration(hass, entry, history):
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "binary_sensor",
+        DOMAIN,
+        "legacy_mobile",
+        suggested_object_id="work_alarm_gprs_failure",
+        config_entry=entry,
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (
+        registry.async_get(old.entity_id).unique_id == f"{entry.entry_id}_mobile_fault"
+    )
+    assert hass.states.get(old.entity_id).state == "unknown"
+
+
+async def test_bad_snapshot(hass, entry, history):
+    from custom_components.emcs_netport.snapshot import storage
+
+    store = storage(hass, entry.entry_id)
+    await store.async_save({"bad": True})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.data.armed
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert await store.async_load() is None
+
+
+async def test_newer_entry_not_downgraded(hass):
+    """Calling the migration directly must leave future schemas untouched."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        minor_version=4,
+        data={"username": "Office", "password": "old"},
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 4

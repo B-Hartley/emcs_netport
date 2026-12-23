@@ -198,7 +198,7 @@ async def test_window_entities(hass, entry, history, freezer, suppress):
     assert state("fire_test_end").state == NOW.replace(minute=30).isoformat()
     assert state("fire_test").attributes["source"] == "Web"
     assert state("monitoring_suspended").attributes["source"] == "Eng"
-    assert state("last_successful_update") is None
+    assert state("last_successful_update").state == NOW.isoformat()
     await entry.runtime_data.async_refresh()
     assert state("fire_test").state == state("monitoring_suspended").state == "on"
     polls = history.await_count
@@ -212,7 +212,6 @@ async def test_window_entities(hass, entry, history, freezer, suppress):
     assert state("fire_test").state == state("monitoring_suspended").state == "off"
     assert state("fire_alarm").state == state("system_fault").state == "on"
 
-    registry.async_update_entity(ids["last_successful_update"], disabled_by=None)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert (
@@ -262,3 +261,20 @@ def test_fire_test_limits(freezer):
     restored.suppress_test_fire = True
     freezer.tick(timedelta(minutes=25))
     assert not restored.triggered and not restored.fire_alarm_suppressed
+
+
+async def test_restart_with_overlap(hass, entry, history):
+    """A fault before the current page stays active until a matching restore."""
+    history.return_value = records(14, 21, 18, 34)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    history.return_value = records(25, 14)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry.runtime_data
+    assert coordinator.data.active == {"mobile_fault", "fire_alarm"}
+    assert "fire_test" in coordinator.data.windows
+    history.return_value = records(22, 25)
+    await coordinator.async_refresh()
+    history.assert_awaited_with("Office", "old", extra_pages=0)
+    assert coordinator.data.active == {"fire_alarm"}

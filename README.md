@@ -1,6 +1,6 @@
 # EMCS NetPort Alarm
 
-Monitor an alarm in Home Assistant using the event history from the [EMCS NetPort portal](https://www.emcs-netport.com). Each account provides one read-only alarm panel, 16 binary sensors and eight timestamp sensors. You cannot arm, disarm, or silence the alarm from Home Assistant.
+Monitor an alarm in Home Assistant using the event history from the [EMCS NetPort portal](https://www.emcs-netport.com). Each account provides one read-only alarm panel, 17 binary sensors, eight timestamp sensors and a failed poll counter. You cannot arm, disarm, or silence the alarm from Home Assistant.
 
 **Use this for supplementary monitoring only.** Updates depend on the portal, the polling interval, and the available history. Events may be delayed or missed. Keep using your alarm panel and monitoring service for safety decisions.
 
@@ -62,7 +62,7 @@ After changing your password on NetPort, open **Settings → Devices & services 
 
 The panel lists active alarms and faults in `active_conditions`. It also retains the latest service change and report. The individual condition sensors show the latest matching title, detail, time and, where available, channel and transport. Trouble and the individual problem sensors appear under **Diagnostic**.
 
-Timestamp sensors show the last event, alarm, fault, arming, disarming, reported fire test start and test end. **Last successful update** is disabled by default because it records every poll. A short alarm that clears between polls can still appear in Last alarm.
+Timestamp sensors show the last event, alarm, fault, arming, disarming, reported fire test start and test end. **Last successful update** records each successful poll, including when no event changed. If previously disabled, enable it in the entity settings. **Latest data update failed** and **Consecutive failed polls** remain available during temporary outages after initial setup. A successful poll resets the counter. A short alarm that clears between polls can still appear in Last alarm.
 
 ### Service windows and restorations
 
@@ -74,7 +74,11 @@ Portal order decides which event is newer within the same minute. A generic rest
 
 The channel assignments and Category 6 interpretation come from the supplied site history. Check these against your own monitoring agreement. Keep independent fire warning systems active at all times.
 
-Home Assistant derives state from the history it can read. It remembers conditions across overlapping polls while the entry stays loaded. After a restart, reload or gap, only the fetched pages are available. An inactive sensor means no active indication was found in that history. Armed and the panel can show **Unknown** without an open or close event. Increase history depth for busy accounts. Panel and sensor attributes can include sensitive event details stored by the recorder.
+Home Assistant derives state from the history it can read. A private per-account snapshot in Home Assistant storage keeps the last event for each condition, including potentially sensitive event details. It is removed with the entry. After a restart, cached evidence is reused only when the new history includes the previous latest event. After a gap, individual conditions without evidence show **Unknown**. Triggered and Trouble summarise observed active conditions. Off on a summary does not confirm every channel is clear. Armed and the panel can show **Unknown** without an open or close event. Increase history depth for busy accounts. Panel and sensor attributes can include sensitive event details stored by the recorder.
+
+## Upgrading to 0.8.0
+
+The migration preserves legacy Work Alarm IDs when there is an unambiguous match and no existing target. Existing duplicates, power failure and generic system test entries require manual review. Check references before removing old entries. A customer monitoring suspension need not be a system test. No supplied message identifies a dedicated mains failure and restore pair.
 
 ## How updates work
 
@@ -85,7 +89,7 @@ Home Assistant signs in and polls the portal every 60 seconds by default. It rea
 Open **Settings → Devices & services → EMCS NetPort Alarm** and select **Configure** for the account. Saving changes reloads the entry. Existing installations keep their polling settings and entity unique IDs on upgrade.
 
 - **Polling interval** defaults to 60 seconds and accepts 15 to 3600 seconds. All entities share one update. Shorter intervals increase portal traffic.
-- **Extra history pages** defaults to 0 and accepts 0 to 10. Increase it if frequent events push the most recent open or close off the first page. Each additional page requires another request.
+- **Extra history pages** defaults to 0 and accepts 0 to 10. Increase it if frequent events push the most recent open or close off the first page. Startup and reload request at least one additional page when available. Routine polls use your configured depth. Each additional page requires another request.
 
 ### Keep test signals out of critical alerts
 

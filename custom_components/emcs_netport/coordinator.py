@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -26,6 +27,7 @@ from .const import (
     DOMAIN,
 )
 from .history import AlarmDerived, derive
+from .snapshot import pack, storage, unpack
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,6 +40,9 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
 
     def __init__(self, hass: HomeAssistant, entry: EmcsConfigEntry) -> None:
         self.entry = entry
+        self.failures = 0
+        self._store = storage(hass, entry.entry_id)
+        self._saved: dict[str, Any] | None = None
         self._cancel_windows: list[Callable[[], None]] = []
         self.api = EmcsNetportApi(async_create_clientsession(hass))
 
@@ -55,20 +60,41 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
         password = self.entry.data[CONF_PASSWORD]
         extra_pages = self.entry.options.get(CONF_EXTRA_PAGES, DEFAULT_EXTRA_PAGES)
 
+        previous = self.data
+        if previous is None:
+            # Fetch one extra page on default cold starts, never on routine polls.
+            extra_pages = max(extra_pages, 1)
+            self._saved = await self._store.async_load()
+            if self._saved:
+                try:
+                    previous = unpack(self._saved)
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    _LOGGER.warning("Ignoring unreadable NetPort snapshot")
+
         try:
             events = await self.api.async_fetch_history(
                 username, password, extra_pages=extra_pages
             )
         except InvalidAuth as err:
+            self.failures += 1
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
             ) from err
         except NetportError as err:
+            self.failures += 1
+            # Coordinators can suppress repeat notifications during one outage.
+            if self.failures > 1:
+                self.async_update_listeners()
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="history_unavailable"
             ) from err
 
-        data = derive(events, dt_util.utcnow(), self.data)
+        self.failures = 0
+        data = derive(events, dt_util.utcnow(), previous)
+        snapshot = pack(data)
+        if snapshot != self._saved:
+            await self._store.async_save(snapshot)
+            self._saved = snapshot
         data.suppress_test_fire = self.entry.options.get(CONF_SUPPRESS_TEST_FIRE, False)
         self._schedule_windows(data)
         return data

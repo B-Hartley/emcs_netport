@@ -34,3 +34,25 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: python -m pytest -q --disable-socket --allow-unix-socket --cov=custom_components/emcs_netport --cov-branch --cov-fail-under=100
+
+  release-080:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'B-Hartley/emcs_netport' &&
+      github.ref == 'refs/heads/main' &&
+      startsWith(github.event.head_commit.message, 'Release EMCS NetPort v0.8.0 (#1)')
+    needs: [hacs, hassfest, integration-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish v0.8.0 from the validated merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.8.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title 'EMCS NetPort Alarm v0.8.0' --notes 'Home Assistant now retains evidence across restarts when NetPort history overlaps. Startup requests additional history. Individual conditions without evidence show Unknown.
+
+          New diagnostics show failed updates and consecutive failed polls. Last successful update is enabled by default for new installations. Compatible legacy entity IDs are preserved where possible.
+
+          Channel 6 continues to report a general system fault. A dedicated mains fault cannot be inferred from the available messages. Restart Home Assistant after updating through HACS.'
