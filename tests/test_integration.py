@@ -158,8 +158,12 @@ async def test_outage_logged_once(hass, entry, history, caplog):
     caplog.set_level(logging.INFO, logger="custom_components.emcs_netport.coordinator")
     caplog.clear()
     history.side_effect = NetportError
-    for _ in range(3):
+    counter = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, f"{entry.entry_id}_consecutive_failures"
+    )
+    for attempt in range(1, 4):
         await entry.runtime_data.async_refresh()
+        assert hass.states.get(counter).state == str(attempt)
     history.side_effect = None
     for _ in range(2):
         await entry.runtime_data.async_refresh()
@@ -253,7 +257,9 @@ async def test_registry_migration(hass, entry, history):
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert registry.async_get(old.entity_id).unique_id == f"{entry.entry_id}_mobile_fault"
+    assert (
+        registry.async_get(old.entity_id).unique_id == f"{entry.entry_id}_mobile_fault"
+    )
     assert hass.states.get(old.entity_id).state == "unknown"
 
 

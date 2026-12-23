@@ -28,7 +28,9 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: EmcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Register timestamps with stable account-specific IDs."""
-    async_add_entities([*(EmcsTimestamp(entry, key) for key in SENSORS), Failures(entry)])
+    async_add_entities(
+        [*(EmcsTimestamp(entry, key) for key in SENSORS), Failures(entry)]
+    )
 
 
 class Failures(EmcsEntity, SensorEntity):

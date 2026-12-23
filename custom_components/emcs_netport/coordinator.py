@@ -82,6 +82,9 @@ class EmcsCoordinator(DataUpdateCoordinator[AlarmDerived]):
             ) from err
         except NetportError as err:
             self.failures += 1
+            # Coordinators can suppress repeat notifications during one outage.
+            if self.failures > 1:
+                self.async_update_listeners()
             raise UpdateFailed(
                 translation_domain=DOMAIN, translation_key="history_unavailable"
             ) from err
