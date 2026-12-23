@@ -273,3 +273,15 @@ async def test_bad_snapshot(hass, entry, history):
     assert entry.runtime_data.data.armed
     await hass.config_entries.async_remove(entry.entry_id)
     assert await store.async_load() is None
+
+
+async def test_newer_entry_not_downgraded(hass):
+    """Calling the migration directly must leave future schemas untouched."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        minor_version=4,
+        data={"username": "Office", "password": "old"},
+    )
+    entry.add_to_hass(hass)
+    assert await async_migrate_entry(hass, entry)
+    assert entry.minor_version == 4
