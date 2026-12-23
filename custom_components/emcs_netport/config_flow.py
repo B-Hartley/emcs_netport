@@ -30,7 +30,7 @@ class EmcsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Validate access to alarm history before saving credentials."""
 
     VERSION = 1
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     async def _validate(self, username: str, password: str) -> str | None:
         if not username or not password:

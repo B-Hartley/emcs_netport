@@ -4,6 +4,7 @@ from datetime import datetime
 
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor.const import SensorDeviceClass
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -27,7 +28,26 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: EmcsConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Register timestamps with stable account-specific IDs."""
-    async_add_entities(EmcsTimestamp(entry, key) for key in SENSORS)
+    async_add_entities([*(EmcsTimestamp(entry, key) for key in SENSORS), Failures(entry)])
+
+
+class Failures(EmcsEntity, SensorEntity):
+    """Consecutive failed requests since the most recent successful poll."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_translation_key = "consecutive_failures"
+    _attr_available = True
+
+    def __init__(self, entry: EmcsConfigEntry) -> None:
+        super().__init__(entry, "consecutive_failures")
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> int:
+        return self.coordinator.failures
 
 
 class EmcsTimestamp(EmcsEntity, SensorEntity):
@@ -38,8 +58,10 @@ class EmcsTimestamp(EmcsEntity, SensorEntity):
     def __init__(self, entry: EmcsConfigEntry, key: str) -> None:
         super().__init__(entry, key)
         self._attr_translation_key = self._key = key
-        # Recording every poll by default creates unnecessary history.
-        self._attr_entity_registry_enabled_default = key != "last_successful_update"
+
+    @property
+    def available(self) -> bool:
+        return self._key == "last_successful_update" or super().available
 
     @property
     def native_value(self) -> datetime | None:

@@ -53,7 +53,7 @@
         },
         "data_description": {
           "scan_interval": "Wait 15 to 3600 seconds between updates. The default is 60 seconds.",
-          "extra_pages": "Read 0 to 10 additional pages per update. Increase this if arming events fall outside the first page.",
+          "extra_pages": "Read 0 to 10 additional pages per update. Startup requests at least one extra page. Increase this if arming events fall outside the first page.",
           "suppress_test_fire": "During a timed Category 6 test, the panel and Triggered sensor ignore new fire alarms, including genuine fires. Fire Alarm stays visible. Unresolved alarms trigger when the test ends."
         }
       }
@@ -72,6 +72,9 @@
   },
   "entity": {
     "binary_sensor": {
+      "update_failed": {
+        "name": "Latest data update failed"
+      },
       "armed": {
         "name": "Armed"
       },
@@ -122,6 +125,9 @@
       }
     },
     "sensor": {
+      "consecutive_failures": {
+        "name": "Consecutive failed polls"
+      },
       "last_event_time": {
         "name": "Last event"
       },
